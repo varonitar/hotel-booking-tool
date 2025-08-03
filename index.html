@@ -1,0 +1,593 @@
+const removeRoom = (id) => {
+    setRooms(rooms.filter(room => room.id !== id));
+  };import React, { useState } from 'react';
+import { Copy, Plus, Trash2, Calendar, Phone, User, DollarSign } from 'lucide-react';
+
+const OrderSummaryTool = () => {
+  const [customerName, setCustomerName] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [checkInDate, setCheckInDate] = useState('');
+  const [checkOutDate, setCheckOutDate] = useState('');
+  const [depositPercent, setDepositPercent] = useState(50);
+  const [rooms, setRooms] = useState([]);
+  const [services, setServices] = useState([]);
+  const [copySuccess, setCopySuccess] = useState(false);
+  const [showRoomscopePopup, setShowRoomscopePopup] = useState(false);
+
+  const roomTypes = {
+    weekday: [
+      { name: 'Standard Room', price: 1200 },
+      { name: 'Comfort Room', price: 1400 },
+      { name: 'Deluxe Room', price: 1600 },
+      { name: 'Family Room', price: 2500 },
+      { name: 'Pool Villa', price: 5900 }
+    ],
+    weekend: [
+      { name: 'Standard Room', price: 1300 },
+      { name: 'Comfort Room', price: 1600 },
+      { name: 'Deluxe Room', price: 1800 },
+      { name: 'Family Room', price: 2800 },
+      { name: 'Pool Villa', price: 7500 }
+    ]
+  };
+
+  const additionalServices = [
+    { name: 'ที่นอนเสริม', price: 500, unit: 'ชุด/คืน' },
+    { name: 'สัตว์เลี้ยงเข้าพัก', price: 300, unit: 'ตัว/คืน' },
+    { name: 'เตาปิ้งย่าง', price: 300, unit: 'ชุด/คืน' },
+    { name: 'อาหารเช้า', price: 200, unit: 'ท่าน/มื้อ' }
+  ];
+
+  const getBedOptions = (roomType) => {
+    switch (roomType) {
+      case 'Standard Room':
+      case 'Comfort Room':
+      case 'Deluxe Room':
+        return ['เตียง 6 ฟุต', 'เตียง 3.5 ฟุต 2 เตียง'];
+      case 'Family Room':
+        return ['1 เตียง 6 ฟุต + เตียง 3.5 ฟุต 2 เตียง', '1 เตียง 6 ฟุต + เตียง 5 ฟุต'];
+      case 'Pool Villa':
+        return ['2 เตียง 6 ฟุต'];
+      default:
+        return ['เตียง 6 ฟุต'];
+    }
+  };
+
+  const calculateRoomPrice = (roomType, checkIn, checkOut) => {
+    if (!checkIn || !checkOut) return 0;
+    
+    const startDate = new Date(checkIn);
+    const endDate = new Date(checkOut);
+    let totalPrice = 0;
+    
+    const current = new Date(startDate);
+    while (current < endDate) {
+      const isWeekendNight = isWeekend(current);
+      const priceCategory = isWeekendNight ? 'weekend' : 'weekday';
+      const roomPrice = roomTypes[priceCategory].find(rt => rt.name === roomType)?.price || 0;
+      totalPrice += roomPrice;
+      current.setDate(current.getDate() + 1);
+    }
+    
+    return totalPrice;
+  };
+
+  const addRoom = () => {
+    setRooms([...rooms, { 
+      id: Date.now(),
+      type: 'Standard Room', 
+      quantity: 1,
+      bedType: 'เตียง 6 ฟุต'
+    }]);
+  };
+
+  const isWeekend = (date) => {
+    const day = new Date(date).getDay();
+    return day === 5 || day === 6; // Friday = 5, Saturday = 6
+  };
+
+  const updateRoom = (id, field, value) => {
+    setRooms(rooms.map(room => {
+      if (room.id === id) {
+        const updatedRoom = { ...room, [field]: value };
+        // Reset bed type when room type changes
+        if (field === 'type') {
+          const bedOptions = getBedOptions(value);
+          updatedRoom.bedType = bedOptions[0]; // Set to first available option
+        }
+        return updatedRoom;
+      }
+      return room;
+    }));
+  };
+
+  const addService = () => {
+    setServices([...services, { 
+      id: Date.now(),
+      type: 'ที่นอนเสริม', 
+      quantity: 1,
+      nights: 1,
+      price: 500 
+    }]);
+  };
+
+  const updateService = (id, field, value) => {
+    setServices(services.map(service => {
+      if (service.id === id) {
+        const updatedService = { ...service, [field]: value };
+        if (field === 'type') {
+          const serviceType = additionalServices.find(st => st.name === value);
+          updatedService.price = serviceType ? serviceType.price : 500;
+        }
+        return updatedService;
+      }
+      return service;
+    }));
+  };
+
+  const removeService = (id) => {
+    setServices(services.filter(service => service.id !== id));
+  };
+
+  const calculateTotal = () => {
+    const roomTotal = rooms.reduce((total, room) => {
+      const roomPrice = calculateRoomPrice(room.type, checkInDate, checkOutDate);
+      return total + (roomPrice * room.quantity);
+    }, 0);
+    
+    const serviceTotal = services.reduce((total, service) => {
+      return total + (service.price * service.quantity * service.nights);
+    }, 0);
+    
+    return roomTotal + serviceTotal;
+  };
+
+  const calculateNights = () => {
+    if (!checkInDate || !checkOutDate) return 0;
+    const start = new Date(checkInDate);
+    const end = new Date(checkOutDate);
+    return Math.ceil((end - start) / (1000 * 60 * 60 * 24));
+  };
+
+  const calculateDeposit = () => {
+    return Math.round(calculateTotal() * (depositPercent / 100));
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('th-TH', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+  };
+
+  const generateSummary = () => {
+    if (!customerName || !phoneNumber || !checkInDate || !checkOutDate || (rooms.length === 0 && services.length === 0)) {
+      return 'กรุณากรอกข้อมูลให้ครบถ้วน';
+    }
+
+    let summary = `📋 สรุปการจอง\n\n`;
+    summary += `👤 ชื่อ: ${customerName}\n`;
+    summary += `📞 เบอร์โทร: ${phoneNumber}\n`;
+    summary += `📅 วันที่เข้าพัก: ${formatDate(checkInDate)}\n`;
+    summary += `📅 วันที่เช็คเอาท์: ${formatDate(checkOutDate)}\n\n`;
+    
+    if (rooms.length > 0) {
+      summary += `🏨 รายการห้องพัก:\n`;
+      rooms.forEach((room, index) => {
+        const nights = calculateNights();
+        const totalRoomPrice = calculateRoomPrice(room.type, checkInDate, checkOutDate) * room.quantity;
+        summary += `${index + 1}. ${room.type} x${room.quantity} ห้อง (${room.bedType || 'เตียง 6 ฟุต'})\n`;
+        summary += `   ${nights} คืน = ${totalRoomPrice.toLocaleString()} บาท\n`;
+      });
+      summary += `\n`;
+    }
+    
+    if (services.length > 0) {
+      summary += `🛎️ บริการเสริม:\n`;
+      services.forEach((service, index) => {
+        const serviceInfo = additionalServices.find(s => s.name === service.type);
+        summary += `${index + 1}. ${service.type} x${service.quantity} ${serviceInfo?.unit || 'รายการ'}\n`;
+        summary += `   ${service.nights} คืน × ${service.price.toLocaleString()} บาท = ${(service.price * service.quantity * service.nights).toLocaleString()} บาท\n`;
+      });
+      summary += `\n`;
+    }
+    
+    summary += `💰 ราคารวมทั้งหมด: ${calculateTotal().toLocaleString()} บาท\n`;
+    summary += `💳 ยอดมัดจำ (${depositPercent}%): ${calculateDeposit().toLocaleString()} บาท\n\n`;
+    summary += `กรุณาโอนมัดจำภายใน 2 วันหลังทำการจอง เพื่อยืนยันการจอง\nขอบคุณที่ไว้วางใจเราค่ะ 🙏`;
+
+    return summary;
+  };
+
+  const copyToClipboard = async () => {
+    try {
+      await navigator.clipboard.writeText(generateSummary());
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 2000);
+      
+      // Show Roomscope popup after successful copy
+      setTimeout(() => {
+        setShowRoomscopePopup(true);
+      }, 500);
+    } catch (err) {
+      console.error('Failed to copy: ', err);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-4">
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
+            ตัวช่วยสรุปออเดอร์ที่พัก
+          </h1>
+          <p className="text-gray-600">สร้างข้อความสรุปการจองสำหรับส่งลูกค้าใน Facebook และ Line@</p>
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-8">
+          {/* Input Form */}
+          <div className="space-y-6">
+            {/* Customer Info */}
+            <div className="bg-white rounded-2xl shadow-lg p-6 border border-gray-100">
+              <h2 className="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                <User className="w-5 h-5 mr-2 text-blue-500" />
+                ข้อมูลลูกค้า
+              </h2>
+              
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">ชื่อลูกค้า</label>
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                    placeholder="ใส่ชื่อลูกค้า"
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">เบอร์โทรศัพท์</label>
+                  <input
+                    type="tel"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                    placeholder="08X-XXX-XXXX"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Booking Dates */}
+            <div className="bg-white rounded-2xl shadow-lg p-6 border border-gray-100">
+              <h2 className="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                <Calendar className="w-5 h-5 mr-2 text-green-500" />
+                วันที่เข้าพัก
+              </h2>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">วันที่เช็คอิน</label>
+                  <input
+                    type="date"
+                    value={checkInDate}
+                    onChange={(e) => setCheckInDate(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">วันที่เช็คเอาท์</label>
+                  <input
+                    type="date"
+                    value={checkOutDate}
+                    onChange={(e) => setCheckOutDate(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Rooms */}
+            <div className="bg-white rounded-2xl shadow-lg p-6 border border-gray-100">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold text-gray-800 flex items-center">
+                  <DollarSign className="w-5 h-5 mr-2 text-purple-500" />
+                  รายการห้องพัก
+                </h2>
+                <button
+                  onClick={addRoom}
+                  className="flex items-center px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl hover:from-purple-600 hover:to-pink-600 transition-all transform hover:scale-105"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  เพิ่มห้อง
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                {rooms.map((room, index) => (
+                  <div key={room.id} className="p-4 bg-gray-50 rounded-xl border border-gray-200">
+                    <div className="flex justify-between items-start mb-3">
+                      <span className="font-medium text-gray-700">ห้องที่ {index + 1}</span>
+                      <button
+                        onClick={() => removeRoom(room.id)}
+                        className="text-red-500 hover:text-red-700 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-600 mb-1">ประเภทห้อง</label>
+                        <select
+                          value={room.type}
+                          onChange={(e) => updateRoom(room.id, 'type', e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                        >
+                          {roomTypes[room.priceType || 'weekday'].map((type) => (
+                            <option key={type.name} value={type.name}>
+                              {type.name} ({type.price.toLocaleString()} บาท)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-600 mb-1">ประเภทเตียง</label>
+                        <select
+                          value={room.bedType || 'เตียง 6 ฟุต'}
+                          onChange={(e) => updateRoom(room.id, 'bedType', e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                        >
+                          {getBedOptions(room.type).map((bedOption) => (
+                            <option key={bedOption} value={bedOption}>
+                              {bedOption}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-600 mb-1">จำนวนห้อง</label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={room.quantity}
+                          onChange={(e) => updateRoom(room.id, 'quantity', parseInt(e.target.value) || 1)}
+                          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                        />
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-600 mb-1">ช่วงราคา</label>
+                        <select
+                          value={room.priceType || 'weekday'}
+                          onChange={(e) => updateRoom(room.id, 'priceType', e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                        >
+                          <option value="weekday">อาทิตย์-พฤหัสบดี</option>
+                          <option value="weekend">ศุกร์-เสาร์</option>
+                        </select>
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-600 mb-1">จำนวนคืน</label>
+                        <div className="px-3 py-2 bg-blue-50 rounded-lg text-sm font-medium text-blue-700 border border-blue-200">
+                          {calculateNights() || '-'} คืน
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-600 mb-1">ราคารวม</label>
+                        <div className="px-3 py-2 bg-gray-100 rounded-lg text-sm font-medium text-gray-700">
+                          {(calculateRoomPrice(room.type, checkInDate, checkOutDate) * room.quantity).toLocaleString()} บาท
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Deposit Settings */}
+              <div className="mt-6 p-4 bg-blue-50 rounded-xl border border-blue-200">
+                <label className="block text-sm font-medium text-blue-800 mb-2">เปอร์เซ็นต์มัดจำ</label>
+                <div className="flex items-center space-x-4">
+                  <input
+                    type="range"
+                    min="10"
+                    max="100"
+                    step="5"
+                    value={depositPercent}
+                    onChange={(e) => setDepositPercent(parseInt(e.target.value))}
+                    className="flex-1"
+                  />
+                  <span className="text-blue-800 font-semibold w-12">{depositPercent}%</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Additional Services */}
+            <div className="bg-white rounded-2xl shadow-lg p-6 border border-gray-100">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold text-gray-800 flex items-center">
+                  <Phone className="w-5 h-5 mr-2 text-orange-500" />
+                  บริการเสริม
+                </h2>
+                <button
+                  onClick={addService}
+                  className="flex items-center px-4 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-xl hover:from-orange-600 hover:to-red-600 transition-all transform hover:scale-105"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  เพิ่มบริการ
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                {services.map((service, index) => (
+                  <div key={service.id} className="p-4 bg-orange-50 rounded-xl border border-orange-200">
+                    <div className="flex justify-between items-start mb-3">
+                      <span className="font-medium text-gray-700">บริการที่ {index + 1}</span>
+                      <button
+                        onClick={() => removeService(service.id)}
+                        className="text-red-500 hover:text-red-700 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-600 mb-1">ประเภทบริการ</label>
+                        <select
+                          value={service.type}
+                          onChange={(e) => updateService(service.id, 'type', e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent text-sm"
+                        >
+                          {additionalServices.map((type) => (
+                            <option key={type.name} value={type.name}>
+                              {type.name} ({type.price.toLocaleString()} บาท/{type.unit})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-600 mb-1">จำนวน</label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={service.quantity}
+                          onChange={(e) => updateService(service.id, 'quantity', parseInt(e.target.value) || 1)}
+                          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent text-sm"
+                        />
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-600 mb-1">จำนวนคืน/มื้อ</label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={service.nights}
+                          onChange={(e) => updateService(service.id, 'nights', parseInt(e.target.value) || 1)}
+                          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent text-sm"
+                        />
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-600 mb-1">ราคารวม</label>
+                        <div className="px-3 py-2 bg-gray-100 rounded-lg text-sm font-medium text-gray-700">
+                          {(service.price * service.quantity * service.nights).toLocaleString()} บาท
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                
+                {services.length === 0 && (
+                  <div className="text-center py-8 text-gray-500">
+                    <Phone className="w-12 h-12 mx-auto mb-2 text-gray-300" />
+                    <p>ยังไม่มีบริการเสริม</p>
+                    <p className="text-sm">คลิก "เพิ่มบริการ" เพื่อเพิ่มบริการเสริม</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Preview */}
+          <div className="lg:sticky lg:top-4">
+            <div className="bg-white rounded-2xl shadow-lg p-6 border border-gray-100">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold text-gray-800">ตัวอย่างข้อความ</h2>
+                <button
+                  onClick={copyToClipboard}
+                  className={`flex items-center px-4 py-2 rounded-xl transition-all transform hover:scale-105 ${
+                    copySuccess 
+                      ? 'bg-green-500 text-white' 
+                      : 'bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600'
+                  }`}
+                >
+                  <Copy className="w-4 h-4 mr-2" />
+                  {copySuccess ? 'คัดลอกแล้ว!' : 'คัดลอก'}
+                </button>
+              </div>
+
+              <div className="bg-gray-50 rounded-xl p-4 border border-gray-200 min-h-96">
+                <pre className="whitespace-pre-wrap text-sm text-gray-700 font-medium leading-relaxed">
+                  {generateSummary()}
+                </pre>
+              </div>
+
+              {/* Summary Stats */}
+              {(rooms.length > 0 || services.length > 0) && (
+                <div className="mt-4 p-4 bg-gradient-to-r from-green-50 to-blue-50 rounded-xl border border-green-200">
+                  <div className="grid grid-cols-2 gap-4 text-center">
+                    <div>
+                      <div className="text-2xl font-bold text-green-600">{calculateTotal().toLocaleString()}</div>
+                      <div className="text-sm text-gray-600">ราคารวม (บาท)</div>
+                    </div>
+                    <div>
+                      <div className="text-2xl font-bold text-blue-600">{calculateDeposit().toLocaleString()}</div>
+                      <div className="text-sm text-gray-600">มัดจำ (บาท)</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Roomscope Popup */}
+        {showRoomscopePopup && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full mx-4 overflow-hidden transform animate-pulse">
+              <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6 text-center">
+                <div className="text-6xl mb-4">🏨</div>
+                <h3 className="text-2xl font-bold text-white mb-2">แจ้งเตือน!</h3>
+              </div>
+              
+              <div className="p-6 text-center">
+                <p className="text-xl font-semibold text-gray-800 mb-6">
+                  จองในระบบ Roomscope แล้วหรือยัง !!
+                </p>
+                
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button
+                    onClick={() => setShowRoomscopePopup(false)}
+                    className="flex-1 px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white font-semibold rounded-xl hover:from-green-600 hover:to-green-700 transition-all transform hover:scale-105"
+                  >
+                    ✅ จองแล้ว
+                  </button>
+                  
+                  <button
+                    onClick={() => setShowRoomscopePopup(false)}
+                    className="flex-1 px-6 py-3 bg-gradient-to-r from-orange-500 to-red-500 text-white font-semibold rounded-xl hover:from-orange-600 hover:to-red-600 transition-all transform hover:scale-105"
+                  >
+                    ⏰ ยังไม่ได้จอง
+                  </button>
+                </div>
+                
+                <button
+                  onClick={() => setShowRoomscopePopup(false)}
+                  className="mt-4 text-gray-500 hover:text-gray-700 text-sm transition-colors"
+                >
+                  ปิด
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default OrderSummaryTool;
